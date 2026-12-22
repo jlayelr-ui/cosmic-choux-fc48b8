@@ -1,0 +1,1508 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>دورك — تطبيق الطابور المباشر للحلاقين</title>
+  <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
+  <style>
+    :root {
+      --gold: #c98a1c;
+      --gold-soft: rgba(201, 138, 28, 0.14);
+    }
+    html, body {
+      -webkit-tap-highlight-color: transparent;
+      font-family: "Tajawal", "Cairo", "IBM Plex Sans Arabic", "Segoe UI", Tahoma, system-ui, -apple-system, sans-serif;
+    }
+    .tabular-nums { font-variant-numeric: tabular-nums; }
+    .safe-bottom { padding-bottom: max(0.75rem, env(safe-area-inset-bottom)); }
+    .touch-btn { min-height: 44px; }
+    @keyframes fadeSlideUp {
+      from { opacity: 0; transform: translateY(8px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .animate-in { animation: fadeSlideUp 0.22s ease-out both; }
+    @keyframes softPulse {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.45; }
+    }
+    .pulse-live { animation: softPulse 1.8s ease-in-out infinite; }
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+    .phone-ltr { direction: ltr; unicode-bidi: embed; }
+    .ticket-notch {
+      position: relative;
+    }
+    .ticket-notch::before,
+    .ticket-notch::after {
+      content: "";
+      position: absolute;
+      top: 50%;
+      width: 18px;
+      height: 18px;
+      border-radius: 9999px;
+      background: var(--background);
+      border: 1px solid var(--card-border);
+      transform: translateY(-50%);
+    }
+    .ticket-notch::before { right: -10px; }
+    .ticket-notch::after { left: -10px; }
+  </style>
+</head>
+<body class="bg-[var(--background)] text-[var(--foreground)] antialiased min-h-screen">
+
+  <!-- Toast notification -->
+  <div id="toast" class="fixed top-4 left-1/2 -translate-x-1/2 z-50 hidden max-w-[390px] w-[calc(100%-2rem)]">
+    <div id="toast-inner" class="rounded-2xl border border-[var(--border)] bg-[var(--card)] px-4 py-3 shadow-lg flex items-center gap-3 text-sm">
+      <span id="toast-dot" class="w-2.5 h-2.5 rounded-full shrink-0 bg-[var(--success)]"></span>
+      <span id="toast-msg" class="flex-1 leading-snug"></span>
+    </div>
+  </div>
+
+  <!-- Centered mobile-first shell -->
+  <div class="mx-auto max-w-[440px] min-h-screen flex flex-col border-x border-[var(--card-border)] bg-[var(--background)]">
+
+    <!-- Header -->
+    <header class="sticky top-0 z-30 bg-[var(--background)]/95 backdrop-blur border-b border-[var(--card-border)] px-4 py-3">
+      <div class="flex items-center justify-between gap-2">
+        <div class="flex items-center gap-2.5 min-w-0">
+          <!-- Brand mark matching generated icon -->
+          <div class="w-9 h-9 rounded-xl bg-[var(--card)] border border-[var(--card-border)] flex items-center justify-center shrink-0">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="color: var(--gold)">
+              <rect x="4" y="3" width="16" height="18" rx="3" />
+              <line x1="8" y1="8.5" x2="10.2" y2="8.5" />
+              <line x1="13.8" y1="8.5" x2="16" y2="8.5" />
+              <circle cx="9.5" cy="16.5" r="1.5" />
+              <circle cx="14.5" cy="16.5" r="1.5" />
+              <line x1="10.5" y1="15.3" x2="14.5" y2="9.5" />
+              <line x1="13.5" y1="15.3" x2="9.5" y2="9.5" />
+            </svg>
+          </div>
+          <div class="min-w-0">
+            <div class="text-base font-bold leading-tight tracking-tight truncate">دورك</div>
+            <div class="text-xs text-[var(--muted-foreground)] leading-tight truncate">طابور مباشر للحلاقين</div>
+          </div>
+        </div>
+
+        <div class="flex items-center gap-1.5 shrink-0">
+          <!-- Role switcher -->
+          <div class="flex rounded-xl border border-[var(--card-border)] bg-[var(--card)] p-0.5 text-xs">
+            <button id="role-customer-btn" onclick="setRole('customer')" class="px-2.5 py-1.5 rounded-lg font-medium transition">الزبون</button>
+            <button id="role-barber-btn" onclick="setRole('barber')" class="px-2.5 py-1.5 rounded-lg font-medium transition">الحلاق</button>
+          </div>
+          <button onclick="openModal('install-modal')" title="تثبيت التطبيق" class="w-9 h-9 rounded-xl border border-[var(--card-border)] bg-[var(--card)] flex items-center justify-center text-[var(--muted-foreground)] hover:text-[var(--foreground)] transition">
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M12 3v12" /><path d="m7 10 5 5 5-5" /><path d="M5 21h14" />
+            </svg>
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <!-- Main Dynamic Content -->
+    <main id="app-content" class="flex-1 px-4 py-4 pb-24 space-y-4"></main>
+
+    <!-- Bottom Navigation (shown contextually) -->
+    <nav id="bottom-nav" class="fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-[440px] z-30 bg-[var(--card)]/95 backdrop-blur border-t border-[var(--card-border)] px-3 pt-2 safe-bottom"></nav>
+  </div>
+
+  <!-- Walk-in Modal (Barber) -->
+  <div id="walkin-modal" class="fixed inset-0 z-40 hidden items-end sm:items-center justify-center bg-black/50 p-0 sm:p-4">
+    <div class="w-full max-w-[440px] rounded-t-3xl sm:rounded-3xl bg-[var(--card)] border border-[var(--border)] p-5 space-y-4 animate-in">
+      <div class="flex items-center justify-between">
+        <h2 class="text-base font-bold">إضافة زبون حضر مباشرة</h2>
+        <button onclick="closeModal('walkin-modal')" class="w-8 h-8 rounded-full bg-[var(--secondary)] text-[var(--secondary-foreground)] flex items-center justify-center text-sm">✕</button>
+      </div>
+      <div class="space-y-3">
+        <div>
+          <label class="block text-xs text-[var(--muted-foreground)] mb-1">اسم الزبون</label>
+          <input id="walkin-name" type="text" placeholder="مثال: خالد" class="w-full rounded-xl border border-[var(--border)] bg-[var(--background)] px-3.5 py-2.5 text-sm outline-none focus:ring-2 focus:ring-[var(--primary)]/40" />
+        </div>
+        <div>
+          <label class="block text-xs text-[var(--muted-foreground)] mb-1">رقم الهاتف (اختياري)</label>
+          <input id="walkin-phone" type="tel" placeholder="09X XXX XXXX" class="phone-ltr text-right w-full rounded-xl border border-[var(--border)] bg-[var(--background)] px-3.5 py-2.5 text-sm outline-none focus:ring-2 focus:ring-[var(--primary)]/40" />
+        </div>
+        <div>
+          <label class="block text-xs text-[var(--muted-foreground)] mb-1.5">الخدمة المطلوبة</label>
+          <div id="walkin-services" class="flex flex-wrap gap-2"></div>
+        </div>
+      </div>
+      <button onclick="submitWalkIn()" class="touch-btn w-full rounded-xl bg-[var(--primary)] text-[var(--primary-foreground)] font-semibold text-sm py-3 hover:opacity-95 transition">إضافة إلى الطابور الآن</button>
+    </div>
+  </div>
+
+  <!-- QR / Share Modal -->
+  <div id="qr-modal" class="fixed inset-0 z-40 hidden items-end sm:items-center justify-center bg-black/50 p-0 sm:p-4">
+    <div class="w-full max-w-[440px] rounded-t-3xl sm:rounded-3xl bg-[var(--card)] border border-[var(--border)] p-5 space-y-4 animate-in">
+      <div class="flex items-center justify-between">
+        <h2 class="text-base font-bold">بطاقة المحل ورمز QR</h2>
+        <button onclick="closeModal('qr-modal')" class="w-8 h-8 rounded-full bg-[var(--secondary)] text-[var(--secondary-foreground)] flex items-center justify-center text-sm">✕</button>
+      </div>
+      <div id="qr-modal-body" class="text-center space-y-3"></div>
+    </div>
+  </div>
+
+  <!-- Simulated QR Scanner Modal (Customer) -->
+  <div id="scan-modal" class="fixed inset-0 z-40 hidden items-end sm:items-center justify-center bg-black/50 p-0 sm:p-4">
+    <div class="w-full max-w-[440px] rounded-t-3xl sm:rounded-3xl bg-[var(--card)] border border-[var(--border)] p-5 space-y-4 animate-in">
+      <div class="flex items-center justify-between">
+        <h2 class="text-base font-bold">مسح رمز QR داخل المحل</h2>
+        <button onclick="closeModal('scan-modal')" class="w-8 h-8 rounded-full bg-[var(--secondary)] text-[var(--secondary-foreground)] flex items-center justify-center text-sm">✕</button>
+      </div>
+      <div class="rounded-2xl border-2 border-dashed border-[var(--border)] bg-[var(--background)] p-6 text-center space-y-3">
+        <div class="mx-auto w-24 h-24 rounded-2xl border-2 flex items-center justify-center" style="border-color: var(--gold); background: var(--gold-soft)">
+          <svg width="42" height="42" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" style="color: var(--gold)">
+            <rect x="3" y="3" width="6" height="6" rx="1" />
+            <rect x="15" y="3" width="6" height="6" rx="1" />
+            <rect x="3" y="15" width="6" height="6" rx="1" />
+            <path d="M15 15h2v2h-2zM19 15h2v2h-2zM15 19h2v2h-2zM19 19h2v2h-2z" />
+          </svg>
+        </div>
+        <p class="text-xs text-[var(--muted-foreground)] leading-relaxed">في التطبيق المثبّت على الهاتف ستفتح الكاميرا تلقائيًا. يمكنك الآن محاكاة مسح رمز أحد المحلات التجريبية:</p>
+        <div id="scan-demo-buttons" class="space-y-2 pt-1"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Add / Edit Service Modal -->
+  <div id="service-modal" class="fixed inset-0 z-40 hidden items-end sm:items-center justify-center bg-black/50 p-0 sm:p-4">
+    <div class="w-full max-w-[440px] rounded-t-3xl sm:rounded-3xl bg-[var(--card)] border border-[var(--border)] p-5 space-y-4 animate-in">
+      <div class="flex items-center justify-between">
+        <h2 id="service-modal-title" class="text-base font-bold">إضافة خدمة جديدة</h2>
+        <button onclick="closeModal('service-modal')" class="w-8 h-8 rounded-full bg-[var(--secondary)] text-[var(--secondary-foreground)] flex items-center justify-center text-sm">✕</button>
+      </div>
+      <div class="space-y-3">
+        <div>
+          <label class="block text-xs text-[var(--muted-foreground)] mb-1">اسم الخدمة</label>
+          <input id="svc-name" type="text" placeholder="مثال: قص شعر + استشوار" class="w-full rounded-xl border border-[var(--border)] bg-[var(--background)] px-3.5 py-2.5 text-sm outline-none focus:ring-2 focus:ring-[var(--primary)]/40" />
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs text-[var(--muted-foreground)] mb-1">السعر (د.ل)</label>
+            <input id="svc-price" type="number" min="1" placeholder="20" class="w-full rounded-xl border border-[var(--border)] bg-[var(--background)] px-3.5 py-2.5 text-sm tabular-nums outline-none focus:ring-2 focus:ring-[var(--primary)]/40" />
+          </div>
+          <div>
+            <label class="block text-xs text-[var(--muted-foreground)] mb-1">المدة (دقيقة)</label>
+            <input id="svc-duration" type="number" min="5" step="5" placeholder="20" class="w-full rounded-xl border border-[var(--border)] bg-[var(--background)] px-3.5 py-2.5 text-sm tabular-nums outline-none focus:ring-2 focus:ring-[var(--primary)]/40" />
+          </div>
+        </div>
+      </div>
+      <button onclick="saveService()" class="touch-btn w-full rounded-xl bg-[var(--primary)] text-[var(--primary-foreground)] font-semibold text-sm py-3">حفظ الخدمة</button>
+    </div>
+  </div>
+
+  <!-- Install PWA Guide Modal -->
+  <div id="install-modal" class="fixed inset-0 z-40 hidden items-end sm:items-center justify-center bg-black/50 p-0 sm:p-4">
+    <div class="w-full max-w-[440px] rounded-t-3xl sm:rounded-3xl bg-[var(--card)] border border-[var(--border)] p-5 space-y-4 animate-in">
+      <div class="flex items-center justify-between">
+        <h2 class="text-base font-bold">تثبيت التطبيق على الشاشة الرئيسية</h2>
+        <button onclick="closeModal('install-modal')" class="w-8 h-8 rounded-full bg-[var(--secondary)] text-[var(--secondary-foreground)] flex items-center justify-center text-sm">✕</button>
+      </div>
+      <div class="space-y-3 text-sm leading-relaxed">
+        <div class="rounded-2xl border border-[var(--card-border)] bg-[var(--background)] p-3.5 space-y-1.5">
+          <div class="font-semibold flex items-center gap-2">
+            <span>Android (Chrome)</span>
+          </div>
+          <ol class="list-decimal list-inside text-xs text-[var(--muted-foreground)] space-y-1">
+            <li>افتح رابط التطبيق في متصفح Chrome.</li>
+            <li>اضغط على القائمة (⋮) أعلى الشاشة.</li>
+            <li>اختر <strong>تثبيت التطبيق</strong> أو <strong>إضافة إلى الشاشة الرئيسية</strong>.</li>
+          </ol>
+        </div>
+        <div class="rounded-2xl border border-[var(--card-border)] bg-[var(--background)] p-3.5 space-y-1.5">
+          <div class="font-semibold">iPhone (Safari)</div>
+          <ol class="list-decimal list-inside text-xs text-[var(--muted-foreground)] space-y-1">
+            <li>افتح رابط التطبيق في متصفح Safari.</li>
+            <li>اضغط على زر المشاركة أسفل الشاشة.</li>
+            <li>اختر <strong>إضافة إلى الشاشة الرئيسية</strong> ثم <strong>إضافة</strong>.</li>
+          </ol>
+        </div>
+        <p class="text-xs text-[var(--muted-foreground)]">تم تجهيز ملفات PWA الكاملة (<code class="font-mono">manifest.json</code> و<code class="font-mono">sw.js</code>) في مجلد المشروع ليعمل التطبيق بملء الشاشة وبأيقونته الخاصة فور رفعه على استضافة HTTPS.</p>
+      </div>
+      <button onclick="closeModal('install-modal')" class="touch-btn w-full rounded-xl bg-[var(--secondary)] text-[var(--secondary-foreground)] font-medium text-sm py-2.5">فهمت</button>
+    </div>
+  </div>
+
+  <script>
+    const STORAGE_KEY = 'dorak_demo_state_v1';
+
+    function defaultState() {
+      const now = Date.now();
+      return {
+        role: 'customer',
+        customerTab: 'home', // 'home' | 'shop' | 'ticket'
+        barberTab: 'queue',  // 'queue' | 'services' | 'shop'
+        selectedShopId: 'shop-1',
+        barberShopId: 'shop-1',
+        favorites: ['shop-1'],
+        customerProfile: { name: '', phone: '' },
+        selectedServiceIds: ['srv-1'],
+        myTicket: null, // { shopId, ticketId }
+        editingServiceId: null,
+        walkinServiceId: 'srv-1',
+        showCompleted: false,
+        shops: [
+          {
+            id: 'shop-1',
+            name: 'صالون الأناقة',
+            barberName: 'أحمد العوامي',
+            phone: '0912345678',
+            area: 'حي الأندلس، طرابلس',
+            hoursFrom: '10:00',
+            hoursTo: '23:00',
+            graceMinutes: 10,
+            paused: false,
+            nextTicketNumber: 6,
+            services: [
+              { id: 'srv-1', name: 'قص شعر رجالي', price: 15, duration: 20, active: true },
+              { id: 'srv-2', name: 'تهذيب وتحديد لحية', price: 10, duration: 15, active: true },
+              { id: 'srv-3', name: 'قص شعر + لحية', price: 20, duration: 30, active: true },
+              { id: 'srv-4', name: 'تنظيف بشرة', price: 25, duration: 25, active: true },
+              { id: 'srv-5', name: 'قص أطفال', price: 10, duration: 15, active: true }
+            ],
+            queue: [
+              { id: 't-101', number: 1, name: 'محمد الفيتوري', phone: '0914452210', source: 'app', services: ['قص شعر + لحية'], price: 20, duration: 30, status: 'serving', startedAt: now - 8 * 60000, createdAt: now - 40 * 60000 },
+              { id: 't-102', number: 2, name: 'طارق سعد', phone: '0925568831', source: 'walkin', services: ['قص شعر رجالي'], price: 15, duration: 20, status: 'waiting', createdAt: now - 25 * 60000 },
+              { id: 't-103', number: 3, name: 'عبدالرحمن علي', phone: '0917789021', source: 'app', services: ['تهذيب وتحديد لحية'], price: 10, duration: 15, status: 'waiting', createdAt: now - 16 * 60000 },
+              { id: 't-104', number: 4, name: 'أنس المهدي', phone: '0943312098', source: 'app', services: ['قص شعر + لحية'], price: 20, duration: 30, status: 'waiting', createdAt: now - 9 * 60000 }
+            ],
+            completed: [
+              { id: 'c-1', number: 10, name: 'يوسف سالم', services: ['قص شعر رجالي'], price: 15, duration: 20, finishedAt: now - 55 * 60000 },
+              { id: 'c-2', number: 11, name: 'عمر البشير', services: ['قص شعر + لحية'], price: 20, duration: 30, finishedAt: now - 35 * 60000 }
+            ]
+          },
+          {
+            id: 'shop-2',
+            name: 'صالون النخبة',
+            barberName: 'سالم البرغثي',
+            phone: '0928765432',
+            area: 'الفويهات، بنغازي',
+            hoursFrom: '11:00',
+            hoursTo: '22:30',
+            graceMinutes: 10,
+            paused: false,
+            nextTicketNumber: 4,
+            services: [
+              { id: 'srv-21', name: 'قص شعر كلاسيك', price: 15, duration: 20, active: true },
+              { id: 'srv-22', name: 'حلاقة ذقن وتحديد', price: 10, duration: 15, active: true },
+              { id: 'srv-23', name: 'باقة العناية الكاملة', price: 35, duration: 40, active: true }
+            ],
+            queue: [
+              { id: 't-201', number: 1, name: 'حمزة مفتاح', phone: '0921114500', source: 'walkin', services: ['قص شعر كلاسيك'], price: 15, duration: 20, status: 'serving', startedAt: now - 4 * 60000, createdAt: now - 15 * 60000 },
+              { id: 't-202', number: 2, name: 'مراد السنوسي', phone: '0923348912', source: 'app', services: ['باقة العناية الكاملة'], price: 35, duration: 40, status: 'waiting', createdAt: now - 7 * 60000 }
+            ],
+            completed: [
+              { id: 'c-21', number: 9, name: 'وسيم فتحي', services: ['قص شعر كلاسيك'], price: 15, duration: 20, finishedAt: now - 60 * 60000 }
+            ]
+          }
+        ]
+      };
+    }
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (parsed && Array.isArray(parsed.shops) && parsed.shops.length) return parsed;
+        }
+      } catch (e) {}
+      return defaultState();
+    }
+
+    let state = loadState();
+    let toastTimer = null;
+
+    function saveState() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      } catch (e) {}
+    }
+
+    function normalizePhone(str) {
+      let d = String(str || '').replace(/\D/g, '');
+      if (d.startsWith('00218')) d = '0' + d.slice(5);
+      else if (d.startsWith('218') && d.length >= 11) d = '0' + d.slice(3);
+      return d;
+    }
+
+    function formatPhone(str) {
+      const d = normalizePhone(str);
+      if (d.length === 10) return `${d.slice(0,3)} ${d.slice(3,6)} ${d.slice(6)}`;
+      return str;
+    }
+
+    function showToast(msg, type = 'success') {
+      const el = document.getElementById('toast');
+      const dot = document.getElementById('toast-dot');
+      document.getElementById('toast-msg').textContent = msg;
+      dot.style.background = type === 'error' ? 'var(--error)' : type === 'warning' ? 'var(--warning)' : 'var(--success)';
+      el.classList.remove('hidden');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => el.classList.add('hidden'), 3200);
+    }
+
+    function getShop(id) {
+      return state.shops.find(s => s.id === id) || state.shops[0];
+    }
+
+    function getServing(shop) {
+      return shop.queue.find(item => item.status === 'serving') || null;
+    }
+
+    function getWaiting(shop) {
+      return shop.queue.filter(item => item.status === 'waiting');
+    }
+
+    function estimateWaitBefore(shop, ticketId = null) {
+      let minutes = 0;
+      const serving = getServing(shop);
+      if (serving) {
+        const elapsed = Math.floor((Date.now() - (serving.startedAt || Date.now())) / 60000);
+        minutes += Math.max(3, serving.duration - elapsed);
+      }
+      const waiting = getWaiting(shop);
+      for (const item of waiting) {
+        if (ticketId && item.id === ticketId) break;
+        minutes += item.duration;
+      }
+      return minutes;
+    }
+
+    function getMyTicketInfo() {
+      if (!state.myTicket) return null;
+      const shop = state.shops.find(s => s.id === state.myTicket.shopId);
+      if (!shop) return null;
+      const active = shop.queue.find(item => item.id === state.myTicket.ticketId);
+      if (active) {
+        const waiting = getWaiting(shop);
+        const pos = active.status === 'serving' ? 0 : waiting.findIndex(w => w.id === active.id) + 1;
+        const aheadCount = active.status === 'serving' ? 0 : (getServing(shop) ? pos : pos - 1);
+        return {
+          shop,
+          ticket: active,
+          status: active.status,
+          position: pos,
+          aheadCount,
+          waitMinutes: active.status === 'serving' ? 0 : estimateWaitBefore(shop, active.id)
+        };
+      }
+      const done = shop.completed.find(c => c.id === state.myTicket.ticketId);
+      if (done) return { shop, ticket: done, status: 'completed', position: 0, aheadCount: 0, waitMinutes: 0 };
+      return null;
+    }
+
+    function escapeHtml(text) {
+      const div = document.createElement('div');
+      div.textContent = String(text ?? '');
+      return div.innerHTML;
+    }
+
+    function setRole(role) {
+      state.role = role;
+      saveState();
+      render();
+    }
+
+    function setCustomerTab(tab) {
+      state.customerTab = tab;
+      saveState();
+      render();
+    }
+
+    function setBarberTab(tab) {
+      state.barberTab = tab;
+      saveState();
+      render();
+    }
+
+    function openShop(shopId) {
+      state.selectedShopId = shopId;
+      const shop = getShop(shopId);
+      const firstActive = shop.services.find(s => s.active);
+      state.selectedServiceIds = firstActive ? [firstActive.id] : [];
+      state.customerTab = 'shop';
+      saveState();
+      render();
+    }
+
+    function searchShopByPhone(e) {
+      if (e) e.preventDefault();
+      const input = document.getElementById('phone-search-input');
+      const query = normalizePhone(input ? input.value : '');
+      if (!query || query.length < 7) {
+        showToast('أدخل رقم هاتف الحلاق بشكل صحيح (مثال: 0912345678)', 'warning');
+        return;
+      }
+      const match = state.shops.find(s => normalizePhone(s.phone) === query || normalizePhone(s.phone).endsWith(query));
+      if (!match) {
+        showToast('لم نجد حلاقًا بهذا الرقم. جرّب أحد المحلات التجريبية بالأسفل.', 'error');
+        return;
+      }
+      showToast(`تم العثور على ${match.name}`, 'success');
+      openShop(match.id);
+    }
+
+    function toggleFavorite(shopId) {
+      const idx = state.favorites.indexOf(shopId);
+      if (idx >= 0) {
+        state.favorites.splice(idx, 1);
+        showToast('تمت الإزالة من المفضلة', 'warning');
+      } else {
+        state.favorites.push(shopId);
+        showToast('تم حفظ الحلاق في المفضلة', 'success');
+      }
+      saveState();
+      render();
+    }
+
+    function toggleCustomerService(serviceId) {
+      const idx = state.selectedServiceIds.indexOf(serviceId);
+      if (idx >= 0) {
+        if (state.selectedServiceIds.length > 1) state.selectedServiceIds.splice(idx, 1);
+      } else {
+        state.selectedServiceIds.push(serviceId);
+      }
+      saveState();
+      render();
+    }
+
+    function bookTurn() {
+      const shop = getShop(state.selectedShopId);
+      if (shop.paused) {
+        showToast('الحجز متوقف مؤقتًا عند هذا الحلاق', 'warning');
+        return;
+      }
+      const nameInput = document.getElementById('cust-name-input');
+      const phoneInput = document.getElementById('cust-phone-input');
+      const name = (nameInput ? nameInput.value : state.customerProfile.name).trim();
+      const phone = normalizePhone(phoneInput ? phoneInput.value : state.customerProfile.phone);
+
+      if (!name) {
+        showToast('اكتب اسمك المختصر ليتم مناداتك في الدور', 'warning');
+        return;
+      }
+      if (!phone || phone.length < 9) {
+        showToast('أدخل رقم هاتفك الصحيح لاستلام إشعار الدور', 'warning');
+        return;
+      }
+      const chosen = shop.services.filter(s => s.active && state.selectedServiceIds.includes(s.id));
+      if (!chosen.length) {
+        showToast('اختر خدمة واحدة على الأقل', 'warning');
+        return;
+      }
+
+      state.customerProfile = { name, phone };
+      const ticketId = 't-' + Date.now();
+      const num = shop.nextTicketNumber++;
+      const totalPrice = chosen.reduce((a, b) => a + Number(b.price), 0);
+      const totalDuration = chosen.reduce((a, b) => a + Number(b.duration), 0);
+
+      const hasServing = Boolean(getServing(shop));
+      const newEntry = {
+        id: ticketId,
+        number: num,
+        name,
+        phone,
+        source: 'app',
+        services: chosen.map(s => s.name),
+        price: totalPrice,
+        duration: totalDuration,
+        status: hasServing ? 'waiting' : 'serving',
+        startedAt: hasServing ? null : Date.now(),
+        createdAt: Date.now()
+      };
+      shop.queue.push(newEntry);
+      state.myTicket = { shopId: shop.id, ticketId };
+      state.customerTab = 'ticket';
+      saveState();
+      showToast(hasServing ? `تم حجز دورك رقم #${num} بنجاح` : `دورك رقم #${num} — الكرسي فارغ الآن، توجّه للمحل!`, 'success');
+      render();
+    }
+
+    function cancelMyTicket() {
+      const info = getMyTicketInfo();
+      if (!info) return;
+      if (info.status === 'completed') {
+        state.myTicket = null;
+        state.customerTab = 'home';
+        saveState();
+        render();
+        return;
+      }
+      info.shop.queue = info.shop.queue.filter(q => q.id !== info.ticket.id);
+      if (info.status === 'serving') autoPromoteNext(info.shop);
+      state.myTicket = null;
+      state.customerTab = 'shop';
+      saveState();
+      showToast('تم إلغاء دورك وتحديث الطابور', 'warning');
+      render();
+    }
+
+    function delayMyTicket() {
+      const info = getMyTicketInfo();
+      if (!info || info.status !== 'waiting') return;
+      moveQueueItem(info.shop.id, info.ticket.id, 1);
+      showToast('تم تأجيل دورك خطوة واحدة للخلف', 'success');
+    }
+
+    function autoPromoteNext(shop) {
+      if (!getServing(shop)) {
+        const next = getWaiting(shop)[0];
+        if (next) {
+          next.status = 'serving';
+          next.startedAt = Date.now();
+          if (state.myTicket && state.myTicket.ticketId === next.id) {
+            showToast(`حان دورك الآن (#${next.number}) عند ${shop.name}!`, 'success');
+          }
+        }
+      }
+    }
+
+    // Barber Actions
+    function togglePauseShop() {
+      const shop = getShop(state.barberShopId);
+      shop.paused = !shop.paused;
+      saveState();
+      showToast(shop.paused ? 'تم إيقاف استقبال الحجوزات مؤقتًا' : 'تم فتح الحجز المباشر للزبائن', shop.paused ? 'warning' : 'success');
+      render();
+    }
+
+    function finishServing() {
+      const shop = getShop(state.barberShopId);
+      const current = getServing(shop);
+      if (!current) {
+        autoPromoteNext(shop);
+        saveState();
+        render();
+        return;
+      }
+      shop.queue = shop.queue.filter(q => q.id !== current.id);
+      shop.completed.unshift({
+        id: current.id,
+        number: current.number,
+        name: current.name,
+        services: current.services,
+        price: current.price,
+        duration: current.duration,
+        finishedAt: Date.now()
+      });
+      autoPromoteNext(shop);
+      saveState();
+      const next = getServing(shop);
+      showToast(next ? `تم إنهاء دور ${current.name} واستدعاء ${next.name} (#${next.number})` : `تم إنهاء دور ${current.name}`, 'success');
+      render();
+    }
+
+    function markNoShow() {
+      const shop = getShop(state.barberShopId);
+      const current = getServing(shop);
+      if (!current) return;
+      shop.queue = shop.queue.filter(q => q.id !== current.id);
+      autoPromoteNext(shop);
+      saveState();
+      showToast(`تم تسجيل عدم حضور ${current.name} والانتقال للدور التالي`, 'warning');
+      render();
+    }
+
+    function callToChair(ticketId) {
+      const shop = getShop(state.barberShopId);
+      const target = shop.queue.find(q => q.id === ticketId);
+      if (!target) return;
+      const current = getServing(shop);
+      if (current && current.id !== ticketId) {
+        current.status = 'waiting';
+        current.startedAt = null;
+      }
+      target.status = 'serving';
+      target.startedAt = Date.now();
+      saveState();
+      showToast(`تم استدعاء ${target.name} (#${target.number}) للكرسي`, 'success');
+      render();
+    }
+
+    function moveQueueItem(shopId, ticketId, direction) {
+      const shop = getShop(shopId);
+      const waitingIndices = shop.queue
+        .map((item, idx) => item.status === 'waiting' ? idx : -1)
+        .filter(idx => idx !== -1);
+      const posInWaiting = waitingIndices.findIndex(idx => shop.queue[idx].id === ticketId);
+      if (posInWaiting === -1) return;
+      const targetPos = posInWaiting + direction;
+      if (targetPos < 0 || targetPos >= waitingIndices.length) return;
+      const a = waitingIndices[posInWaiting];
+      const b = waitingIndices[targetPos];
+      [shop.queue[a], shop.queue[b]] = [shop.queue[b], shop.queue[a]];
+      saveState();
+      render();
+    }
+
+    function removeQueueItem(ticketId) {
+      const shop = getShop(state.barberShopId);
+      const target = shop.queue.find(q => q.id === ticketId);
+      if (!target) return;
+      shop.queue = shop.queue.filter(q => q.id !== ticketId);
+      saveState();
+      showToast(`تم حذف دور ${target.name}`, 'warning');
+      render();
+    }
+
+    function openWalkInModal() {
+      const shop = getShop(state.barberShopId);
+      const activeServices = shop.services.filter(s => s.active);
+      if (!activeServices.length) {
+        showToast('أضف خدمة واحدة على الأقل أولًا', 'warning');
+        return;
+      }
+      if (!activeServices.some(s => s.id === state.walkinServiceId)) {
+        state.walkinServiceId = activeServices[0].id;
+      }
+      document.getElementById('walkin-name').value = '';
+      document.getElementById('walkin-phone').value = '';
+      renderWalkInServices();
+      openModal('walkin-modal');
+    }
+
+    function renderWalkInServices() {
+      const shop = getShop(state.barberShopId);
+      const container = document.getElementById('walkin-services');
+      container.innerHTML = shop.services.filter(s => s.active).map(s => {
+        const selected = s.id === state.walkinServiceId;
+        return `<button type="button" onclick="state.walkinServiceId='${s.id}'; renderWalkInServices();" class="px-3 py-2 rounded-xl border text-xs font-medium transition ${selected ? 'bg-[var(--primary)] text-[var(--primary-foreground)] border-[var(--primary)]' : 'bg-[var(--background)] border-[var(--border)] text-[var(--foreground)]'}">${escapeHtml(s.name)} · ${s.price} د.ل</button>`;
+      }).join('');
+    }
+
+    function submitWalkIn() {
+      const shop = getShop(state.barberShopId);
+      const name = document.getElementById('walkin-name').value.trim() || 'زبون مباشر';
+      const phone = normalizePhone(document.getElementById('walkin-phone').value);
+      const srv = shop.services.find(s => s.id === state.walkinServiceId) || shop.services[0];
+      const num = shop.nextTicketNumber++;
+      const hasServing = Boolean(getServing(shop));
+      shop.queue.push({
+        id: 't-' + Date.now(),
+        number: num,
+        name,
+        phone,
+        source: 'walkin',
+        services: [srv.name],
+        price: Number(srv.price),
+        duration: Number(srv.duration),
+        status: hasServing ? 'waiting' : 'serving',
+        startedAt: hasServing ? null : Date.now(),
+        createdAt: Date.now()
+      });
+      closeModal('walkin-modal');
+      saveState();
+      showToast(`تمت إضافة ${name} برقم #${num} (${hasServing ? 'في الانتظار' : 'على الكرسي الآن'})`, 'success');
+      render();
+    }
+
+    // Service CRUD
+    function openServiceModal(serviceId = null) {
+      state.editingServiceId = serviceId;
+      const shop = getShop(state.barberShopId);
+      const title = document.getElementById('service-modal-title');
+      if (serviceId) {
+        const srv = shop.services.find(s => s.id === serviceId);
+        title.textContent = 'تعديل الخدمة';
+        document.getElementById('svc-name').value = srv.name;
+        document.getElementById('svc-price').value = srv.price;
+        document.getElementById('svc-duration').value = srv.duration;
+      } else {
+        title.textContent = 'إضافة خدمة جديدة';
+        document.getElementById('svc-name').value = '';
+        document.getElementById('svc-price').value = '';
+        document.getElementById('svc-duration').value = '20';
+      }
+      openModal('service-modal');
+    }
+
+    function saveService() {
+      const shop = getShop(state.barberShopId);
+      const name = document.getElementById('svc-name').value.trim();
+      const price = Number(document.getElementById('svc-price').value);
+      const duration = Number(document.getElementById('svc-duration').value);
+      if (!name || price <= 0 || duration < 5) {
+        showToast('تأكد من اسم الخدمة والسعر والمدة (5 دقائق على الأقل)', 'warning');
+        return;
+      }
+      if (state.editingServiceId) {
+        const srv = shop.services.find(s => s.id === state.editingServiceId);
+        if (srv) Object.assign(srv, { name, price, duration });
+        showToast('تم تحديث الخدمة', 'success');
+      } else {
+        shop.services.push({ id: 'srv-' + Date.now(), name, price, duration, active: true });
+        showToast('تمت إضافة الخدمة بنجاح', 'success');
+      }
+      closeModal('service-modal');
+      saveState();
+      render();
+    }
+
+    function toggleServiceActive(serviceId) {
+      const shop = getShop(state.barberShopId);
+      const srv = shop.services.find(s => s.id === serviceId);
+      if (srv) {
+        srv.active = !srv.active;
+        saveState();
+        render();
+      }
+    }
+
+    function deleteService(serviceId) {
+      const shop = getShop(state.barberShopId);
+      if (shop.services.length <= 1) {
+        showToast('يجب أن تبقى خدمة واحدة على الأقل', 'warning');
+        return;
+      }
+      shop.services = shop.services.filter(s => s.id !== serviceId);
+      saveState();
+      showToast('تم حذف الخدمة', 'warning');
+      render();
+    }
+
+    function saveShopSettings(e) {
+      e.preventDefault();
+      const shop = getShop(state.barberShopId);
+      const name = document.getElementById('set-shop-name').value.trim();
+      const barber = document.getElementById('set-barber-name').value.trim();
+      const phone = normalizePhone(document.getElementById('set-phone').value);
+      const area = document.getElementById('set-area').value.trim();
+      const from = document.getElementById('set-from').value;
+      const to = document.getElementById('set-to').value;
+      const grace = Math.max(5, Number(document.getElementById('set-grace').value) || 10);
+      if (!name || !phone) {
+        showToast('اسم المحل ورقم الهاتف مطلوبان', 'warning');
+        return;
+      }
+      Object.assign(shop, { name, barberName: barber, phone, area, hoursFrom: from, hoursTo: to, graceMinutes: grace });
+      saveState();
+      showToast('تم حفظ إعدادات المحل', 'success');
+      render();
+    }
+
+    function switchBarberShop(shopId) {
+      state.barberShopId = shopId;
+      saveState();
+      render();
+    }
+
+    function resetDemo() {
+      state = defaultState();
+      saveState();
+      showToast('تمت إعادة ضبط البيانات التجريبية', 'success');
+      render();
+    }
+
+    function openQrModal(shopId) {
+      const shop = getShop(shopId);
+      const body = document.getElementById('qr-modal-body');
+      const qrSvg = generateQrVisualSvg(shop.phone);
+      body.innerHTML = `
+        <div class="rounded-2xl border border-[var(--card-border)] bg-[var(--background)] p-4 space-y-2.5">
+          <div class="text-sm font-bold">${escapeHtml(shop.name)}</div>
+          <div class="text-xs text-[var(--muted-foreground)]">${escapeHtml(shop.barberName)} · ${escapeHtml(shop.area)}</div>
+          <div class="mx-auto w-44 h-44 bg-white rounded-2xl p-3 flex items-center justify-center border border-[var(--border)]">${qrSvg}</div>
+          <div class="text-xs text-[var(--muted-foreground)]">امسح الرمز أو ابحث برقم الهاتف:</div>
+          <div class="phone-ltr text-base font-bold tracking-wider">${escapeHtml(formatPhone(shop.phone))}</div>
+        </div>
+        <div class="grid grid-cols-2 gap-2">
+          <button onclick="copyShopLink('${shop.phone}')" class="touch-btn rounded-xl bg-[var(--primary)] text-[var(--primary-foreground)] text-xs font-semibold py-2.5">نسخ رابط المحل</button>
+          <button onclick="closeModal('qr-modal')" class="touch-btn rounded-xl bg-[var(--secondary)] text-[var(--secondary-foreground)] text-xs font-semibold py-2.5">إغلاق</button>
+        </div>
+        <p class="text-xs text-[var(--muted-foreground)]">رمز QR هنا معاينة بصرية، وعند ربط التطبيق بخادم حقيقي سيُولَّد رمز قابل للمسح مباشرة.</p>
+      `;
+      openModal('qr-modal');
+    }
+
+    function generateQrVisualSvg(seedStr) {
+      let seed = 0;
+      for (let i = 0; i < seedStr.length; i++) seed = (seed * 31 + seedStr.charCodeAt(i)) >>> 0;
+      const size = 21;
+      const isFinder = (r, c) =>
+        (r < 7 && c < 7) || (r < 7 && c >= size - 7) || (r >= size - 7 && c < 7);
+      let rects = '';
+      for (let r = 0; r < size; r++) {
+        for (let c = 0; c < size; c++) {
+          if (isFinder(r, c)) continue;
+          seed = (seed * 1664525 + 1013904223) >>> 0;
+          if ((seed % 100) < 46) rects += `<rect x="${c}" y="${r}" width="1" height="1" fill="#182026"/>`;
+        }
+      }
+      const finder = (x, y) => `
+        <rect x="${x}" y="${y}" width="7" height="7" rx="1" fill="#182026"/>
+        <rect x="${x+1}" y="${y+1}" width="5" height="5" rx="0.5" fill="#ffffff"/>
+        <rect x="${x+2}" y="${y+2}" width="3" height="3" rx="0.5" fill="#182026"/>
+      `;
+      return `<svg viewBox="0 0 ${size} ${size}" class="w-full h-full">${finder(0,0)}${finder(size-7,0)}${finder(0,size-7)}${rects}</svg>`;
+    }
+
+    function copyShopLink(phone) {
+      const link = `https://dorak.app/s/${normalizePhone(phone)}`;
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(link).catch(() => {});
+      }
+      showToast('تم نسخ رابط المحل: ' + link, 'success');
+    }
+
+    function openScanModal() {
+      const container = document.getElementById('scan-demo-buttons');
+      container.innerHTML = state.shops.map(s => `
+        <button onclick="closeModal('scan-modal'); openShop('${s.id}'); showToast('تم فتح ${escapeHtml(s.name)} عبر QR');" class="touch-btn w-full rounded-xl border border-[var(--border)] bg-[var(--card)] px-3.5 py-2.5 text-sm font-medium flex items-center justify-between hover:border-[var(--primary)] transition">
+          <span>${escapeHtml(s.name)} — ${escapeHtml(s.barberName)}</span>
+          <span class="text-xs text-[var(--muted-foreground)]">${getWaiting(s).length + (getServing(s) ? 1 : 0)} بالانتظار</span>
+        </button>
+      `).join('');
+      openModal('scan-modal');
+    }
+
+    function openModal(id) {
+      const el = document.getElementById(id);
+      el.classList.remove('hidden');
+      el.classList.add('flex');
+    }
+
+    function closeModal(id) {
+      const el = document.getElementById(id);
+      el.classList.add('hidden');
+      el.classList.remove('flex');
+    }
+
+    function elapsedMinutesLabel(ts) {
+      if (!ts) return '0 د';
+      const mins = Math.max(0, Math.floor((Date.now() - ts) / 60000));
+      return `${mins} د`;
+    }
+
+    // ---------- RENDER VIEWS ----------
+
+    function renderCustomerHome() {
+      const myInfo = getMyTicketInfo();
+      const favShops = state.shops.filter(s => state.favorites.includes(s.id));
+
+      return `
+        <div class="space-y-4 animate-in">
+          ${myInfo && myInfo.status !== 'completed' ? `
+            <button onclick="setCustomerTab('ticket')" class="w-full text-right rounded-2xl border border-[var(--border)] bg-[var(--card)] p-4 flex items-center justify-between gap-3 hover:border-[var(--primary)] transition">
+              <div class="space-y-1 min-w-0">
+                <div class="flex items-center gap-2 text-xs font-medium" style="color: ${myInfo.status === 'serving' ? 'var(--success)' : 'var(--gold)'}">
+                  <span class="w-2 h-2 rounded-full pulse-live" style="background: currentColor"></span>
+                  <span>${myInfo.status === 'serving' ? 'حان دورك الآن على الكرسي!' : 'لديك دور نشط الآن'}</span>
+                </div>
+                <div class="text-sm font-bold truncate">${escapeHtml(myInfo.shop.name)} — تذكرة #${myInfo.ticket.number}</div>
+                <div class="text-xs text-[var(--muted-foreground)]">${myInfo.status === 'serving' ? 'توجّه للحلاق الآن' : `أمامك ${myInfo.aheadCount} ${myInfo.aheadCount === 1 ? 'شخص' : 'أشخاص'} · ~${myInfo.waitMinutes} دقيقة`}</div>
+              </div>
+              <span class="text-xs font-semibold px-3 py-1.5 rounded-xl bg-[var(--primary)] text-[var(--primary-foreground)] shrink-0">متابعة</span>
+            </button>
+          ` : ''}
+
+          <!-- Search Card -->
+          <section class="rounded-3xl border border-[var(--card-border)] bg-[var(--card)] p-5 space-y-4">
+            <div class="space-y-1">
+              <h1 class="text-xl font-bold leading-snug">احجز دورك بدون انتظار في المحل</h1>
+              <p class="text-xs text-[var(--muted-foreground)] leading-relaxed">أدخل رقم هاتف الحلاق لتشاهد الطابور المباشر الآن وتحجز مكانك بضغطة زر.</p>
+            </div>
+
+            <form onsubmit="searchShopByPhone(event)" class="space-y-2.5">
+              <div class="relative">
+                <input id="phone-search-input" type="tel" placeholder="مثال: 0912345678" class="phone-ltr text-right touch-btn w-full rounded-2xl border border-[var(--border)] bg-[var(--background)] px-4 py-3 text-base font-medium tracking-wide outline-none focus:ring-2 focus:ring-[var(--primary)]/40" />
+              </div>
+              <div class="grid grid-cols-3 gap-2">
+                <button type="submit" class="col-span-2 touch-btn rounded-2xl bg-[var(--primary)] text-[var(--primary-foreground)] font-semibold text-sm py-3 hover:opacity-95 transition">ابحث عن الحلاق</button>
+                <button type="button" onclick="openScanModal()" class="touch-btn rounded-2xl border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)] font-medium text-xs py-3 flex items-center justify-center gap-1.5 hover:bg-[var(--secondary)] transition">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><rect x="3" y="3" width="6" height="6" rx="1"/><rect x="15" y="3" width="6" height="6" rx="1"/><rect x="3" y="15" width="6" height="6" rx="1"/><path d="M15 15h2v2h-2zM19 15h2v2h-2zM15 19h2v2h-2z"/></svg>
+                  <span>مسح QR</span>
+                </button>
+              </div>
+            </form>
+
+            <!-- Quick demo shortcuts -->
+            <div class="pt-1 border-t border-[var(--card-border)] space-y-2">
+              <div class="text-xs text-[var(--muted-foreground)]">أو جرّب مباشرة بأحد الأرقام التجريبية:</div>
+              <div class="flex flex-wrap gap-2">
+                ${state.shops.map(s => `
+                  <button type="button" onclick="document.getElementById('phone-search-input').value='${s.phone}'; searchShopByPhone();" class="px-3 py-1.5 rounded-xl border border-[var(--border)] bg-[var(--background)] text-xs font-medium hover:border-[var(--primary)] transition">
+                    ${escapeHtml(s.name)} <span class="phone-ltr text-[var(--muted-foreground)]">(${s.phone})</span>
+                  </button>
+                `).join('')}
+              </div>
+            </div>
+          </section>
+
+          <!-- Favorites -->
+          ${favShops.length ? `
+            <section class="space-y-2.5">
+              <div class="flex items-center justify-between px-1">
+                <h2 class="text-sm font-bold">حلاقوك المفضلون</h2>
+                <span class="text-xs text-[var(--muted-foreground)]">${favShops.length}</span>
+              </div>
+              <div class="space-y-2.5">
+                ${favShops.map(renderShopCard).join('')}
+              </div>
+            </section>
+          ` : ''}
+
+          <!-- All shops directory for easy exploration -->
+          <section class="space-y-2.5">
+            <h2 class="text-sm font-bold px-1">محلات قريبة منك (تجريبية)</h2>
+            <div class="space-y-2.5">
+              ${state.shops.map(renderShopCard).join('')}
+            </div>
+          </section>
+        </div>
+      `;
+    }
+
+    function renderShopCard(shop) {
+      const activeCount = getWaiting(shop).length + (getServing(shop) ? 1 : 0);
+      const wait = estimateWaitBefore(shop);
+      return `
+        <button onclick="openShop('${shop.id}')" class="w-full text-right rounded-2xl border border-[var(--card-border)] bg-[var(--card)] p-4 flex items-center justify-between gap-3 hover:border-[var(--primary)] transition">
+          <div class="space-y-1 min-w-0">
+            <div class="flex items-center gap-2">
+              <span class="text-sm font-bold truncate">${escapeHtml(shop.name)}</span>
+              <span class="w-2 h-2 rounded-full shrink-0" style="background: ${shop.paused ? 'var(--warning)' : 'var(--success)'}"></span>
+            </div>
+            <div class="text-xs text-[var(--muted-foreground)] truncate">${escapeHtml(shop.barberName)} · ${escapeHtml(shop.area)}</div>
+            <div class="text-xs phone-ltr text-[var(--muted-foreground)]">${escapeHtml(formatPhone(shop.phone))}</div>
+          </div>
+          <div class="text-center shrink-0 rounded-xl bg-[var(--background)] border border-[var(--card-border)] px-3 py-2 min-w-[78px]">
+            <div class="text-base font-bold tabular-nums">${activeCount}</div>
+            <div class="text-xs text-[var(--muted-foreground)]">${shop.paused ? 'متوقف' : `~${wait} د`}</div>
+          </div>
+        </button>
+      `;
+    }
+
+    function renderCustomerShop() {
+      const shop = getShop(state.selectedShopId);
+      const serving = getServing(shop);
+      const waiting = getWaiting(shop);
+      const waitMinutes = estimateWaitBefore(shop);
+      const isFav = state.favorites.includes(shop.id);
+      const activeServices = shop.services.filter(s => s.active);
+      const selected = activeServices.filter(s => state.selectedServiceIds.includes(s.id));
+      const totalPrice = selected.reduce((a, b) => a + Number(b.price), 0);
+      const totalDur = selected.reduce((a, b) => a + Number(b.duration), 0);
+
+      return `
+        <div class="space-y-4 animate-in">
+          <!-- Shop Header -->
+          <div class="flex items-start justify-between gap-3">
+            <div class="flex items-start gap-2.5 min-w-0">
+              <button onclick="setCustomerTab('home')" class="mt-0.5 w-9 h-9 rounded-xl border border-[var(--card-border)] bg-[var(--card)] flex items-center justify-center shrink-0">→</button>
+              <div class="min-w-0">
+                <div class="flex items-center gap-2 flex-wrap">
+                  <h1 class="text-lg font-bold truncate">${escapeHtml(shop.name)}</h1>
+                  <span class="text-xs font-medium px-2 py-0.5 rounded-lg border" style="border-color: ${shop.paused ? 'var(--warning)' : 'var(--success)'}; color: ${shop.paused ? 'var(--warning)' : 'var(--success)'}">
+                    ${shop.paused ? 'متوقف مؤقتًا' : 'مفتوح الآن'}
+                  </span>
+                </div>
+                <div class="text-xs text-[var(--muted-foreground)] mt-0.5">${escapeHtml(shop.barberName)} · ${escapeHtml(shop.area)}</div>
+                <div class="text-xs text-[var(--muted-foreground)] mt-0.5">الدوام: ${shop.hoursFrom} – ${shop.hoursTo} · <span class="phone-ltr">${escapeHtml(formatPhone(shop.phone))}</span></div>
+              </div>
+            </div>
+            <div class="flex items-center gap-1.5 shrink-0">
+              <button onclick="toggleFavorite('${shop.id}')" title="حفظ في المفضلة" class="w-9 h-9 rounded-xl border border-[var(--card-border)] bg-[var(--card)] flex items-center justify-center text-base" style="color: ${isFav ? 'var(--gold)' : 'var(--muted-foreground)'}">
+                ${isFav ? '★' : '☆'}
+              </button>
+              <button onclick="openQrModal('${shop.id}')" title="رمز QR" class="w-9 h-9 rounded-xl border border-[var(--card-border)] bg-[var(--card)] flex items-center justify-center text-[var(--muted-foreground)]">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><rect x="3" y="3" width="6" height="6" rx="1"/><rect x="15" y="3" width="6" height="6" rx="1"/><rect x="3" y="15" width="6" height="6" rx="1"/><path d="M15 15h2v2h-2zM19 15h2v2h-2zM15 19h2v2h-2z"/></svg>
+              </button>
+            </div>
+          </div>
+
+          <!-- Live Queue Banner -->
+          <section class="rounded-3xl border border-[var(--card-border)] bg-[var(--card)] p-4 space-y-3">
+            <div class="flex items-center justify-between">
+              <div class="flex items-center gap-2 text-xs font-semibold">
+                <span class="w-2 h-2 rounded-full ${shop.paused ? '' : 'pulse-live'}" style="background: ${shop.paused ? 'var(--warning)' : 'var(--success)'}"></span>
+                <span>الطابور المباشر الآن</span>
+              </div>
+              <span class="text-xs text-[var(--muted-foreground)]">تحديث فوري</span>
+            </div>
+
+            <div class="grid grid-cols-3 gap-2.5 text-center">
+              <div class="rounded-2xl bg-[var(--background)] border border-[var(--card-border)] p-3">
+                <div class="text-xl font-bold tabular-nums">${serving ? `#${serving.number}` : '—'}</div>
+                <div class="text-xs text-[var(--muted-foreground)]">على الكرسي</div>
+              </div>
+              <div class="rounded-2xl bg-[var(--background)] border border-[var(--card-border)] p-3">
+                <div class="text-xl font-bold tabular-nums">${waiting.length}</div>
+                <div class="text-xs text-[var(--muted-foreground)]">في الانتظار</div>
+              </div>
+              <div class="rounded-2xl bg-[var(--background)] border border-[var(--card-border)] p-3">
+                <div class="text-xl font-bold tabular-nums">${waitMinutes === 0 ? 'فوري' : `~${waitMinutes} د`}</div>
+                <div class="text-xs text-[var(--muted-foreground)]">الانتظار</div>
+              </div>
+            </div>
+
+            <!-- Anonymized visual queue strip -->
+            ${(serving || waiting.length) ? `
+              <div class="flex items-center gap-2 overflow-x-auto no-scrollbar pt-1">
+                ${serving ? `<div class="shrink-0 px-3 py-1.5 rounded-xl text-xs font-semibold border" style="border-color: var(--success); color: var(--success); background: var(--background)">#${serving.number} الآن</div>` : ''}
+                ${waiting.map(w => `<div class="shrink-0 px-3 py-1.5 rounded-xl text-xs font-medium border border-[var(--card-border)] bg-[var(--background)] text-[var(--muted-foreground)] tabular-nums">#${w.number}</div>`).join('')}
+                <div class="shrink-0 px-3 py-1.5 rounded-xl text-xs font-semibold border border-dashed" style="border-color: var(--gold); color: var(--gold)">#${shop.nextTicketNumber} دورك</div>
+              </div>
+            ` : `<div class="text-xs text-center text-[var(--muted-foreground)] py-1">الطابور فارغ الآن — يمكنك الدخول مباشرة!</div>`}
+          </section>
+
+          <!-- Services Selection -->
+          <section class="space-y-2.5">
+            <h2 class="text-sm font-bold px-1">اختر الخدمة</h2>
+            <div class="space-y-2">
+              ${activeServices.map(s => {
+                const isSelected = state.selectedServiceIds.includes(s.id);
+                return `
+                  <button type="button" onclick="toggleCustomerService('${s.id}')" class="w-full text-right rounded-2xl border p-3.5 flex items-center justify-between gap-3 transition ${isSelected ? 'border-[var(--primary)] bg-[var(--card)]' : 'border-[var(--card-border)] bg-[var(--card)]/60'}">
+                    <div class="flex items-center gap-3 min-w-0">
+                      <span class="w-5 h-5 rounded-md border flex items-center justify-center shrink-0 text-xs ${isSelected ? 'bg-[var(--primary)] border-[var(--primary)] text-[var(--primary-foreground)]' : 'border-[var(--border)]'}">${isSelected ? '✓' : ''}</span>
+                      <div class="min-w-0">
+                        <div class="text-sm font-semibold truncate">${escapeHtml(s.name)}</div>
+                        <div class="text-xs text-[var(--muted-foreground)] tabular-nums">المدة: ${s.duration} دقيقة</div>
+                      </div>
+                    </div>
+                    <div class="text-sm font-bold tabular-nums shrink-0">${s.price} د.ل</div>
+                  </button>
+                `;
+              }).join('')}
+            </div>
+          </section>
+
+          <!-- Customer details & Confirm -->
+          <section class="rounded-3xl border border-[var(--card-border)] bg-[var(--card)] p-4 space-y-3">
+            <h2 class="text-sm font-bold">بيانات التذكرة</h2>
+            <div class="grid grid-cols-1 gap-2.5">
+              <input id="cust-name-input" type="text" value="${escapeHtml(state.customerProfile.name)}" placeholder="اسمك المختصر (مثال: محمد)" class="touch-btn w-full rounded-xl border border-[var(--border)] bg-[var(--background)] px-3.5 py-2.5 text-sm outline-none focus:ring-2 focus:ring-[var(--primary)]/40" />
+              <input id="cust-phone-input" type="tel" value="${escapeHtml(state.customerProfile.phone)}" placeholder="رقم هاتفك لإشعار الدور (09X XXX XXXX)" class="phone-ltr text-right touch-btn w-full rounded-xl border border-[var(--border)] bg-[var(--background)] px-3.5 py-2.5 text-sm outline-none focus:ring-2 focus:ring-[var(--primary)]/40" />
+            </div>
+
+            <div class="flex items-center justify-between text-xs pt-1 border-t border-[var(--card-border)]">
+              <span class="text-[var(--muted-foreground)]">الإجمالي (${selected.length} ${selected.length === 1 ? 'خدمة' : 'خدمات'} · ${totalDur} د)</span>
+              <span class="text-base font-bold tabular-nums">${totalPrice} د.ل</span>
+            </div>
+
+            <button type="button" onclick="bookTurn()" ${shop.paused ? 'disabled' : ''} class="touch-btn w-full rounded-2xl bg-[var(--primary)] text-[var(--primary-foreground)] font-bold text-sm py-3.5 transition ${shop.paused ? 'opacity-50 cursor-not-allowed' : 'hover:opacity-95'}">
+              ${shop.paused ? 'الحجز متوقف مؤقتًا' : `احجز دورك الآن (تذكرة #${shop.nextTicketNumber})`}
+            </button>
+          </section>
+        </div>
+      `;
+    }
+
+    function renderCustomerTicket() {
+      const info = getMyTicketInfo();
+      if (!info) {
+        return `
+          <div class="rounded-3xl border border-[var(--card-border)] bg-[var(--card)] p-8 text-center space-y-3 animate-in">
+            <div class="text-3xl">🎫</div>
+            <h1 class="text-base font-bold">لا توجد تذكرة نشطة حاليًا</h1>
+            <p class="text-xs text-[var(--muted-foreground)]">ابحث عن حلاقك برقم الهاتف واحجز دورك في الطابور المباشر.</p>
+            <button onclick="setCustomerTab('home')" class="touch-btn px-6 rounded-2xl bg-[var(--primary)] text-[var(--primary-foreground)] font-semibold text-sm">البحث عن حلاق</button>
+          </div>
+        `;
+      }
+
+      const { shop, ticket, status, aheadCount, waitMinutes } = info;
+      const isNear = status === 'waiting' && aheadCount <= 1;
+      const badgeColor = status === 'serving' || status === 'completed' ? 'var(--success)' : isNear ? 'var(--gold)' : 'var(--muted-foreground)';
+      const badgeText = status === 'completed'
+        ? 'تمت الخدمة — نعيماً!'
+        : status === 'serving'
+          ? 'حان دورك الآن على الكرسي!'
+          : isNear
+            ? 'اقترب دورك — توجّه للمحل الآن'
+            : 'في الانتظار';
+
+      const step = status === 'completed' ? 4 : status === 'serving' ? 3 : isNear ? 2 : 1;
+
+      return `
+        <div class="space-y-4 animate-in">
+          <!-- Ticket Card -->
+          <section class="rounded-3xl border border-[var(--card-border)] bg-[var(--card)] overflow-hidden">
+            <div class="p-5 text-center space-y-2">
+              <div class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold border" style="border-color: ${badgeColor}; color: ${badgeColor}">
+                <span class="w-2 h-2 rounded-full ${status === 'completed' ? '' : 'pulse-live'}" style="background: currentColor"></span>
+                <span>${badgeText}</span>
+              </div>
+              <div class="text-xs text-[var(--muted-foreground)] pt-1">${escapeHtml(shop.name)} · ${escapeHtml(shop.barberName)}</div>
+              <div class="text-5xl font-extrabold tabular-nums tracking-tight py-1" style="color: ${status === 'serving' ? 'var(--success)' : 'var(--foreground)'}">#${ticket.number}</div>
+              <div class="text-sm font-medium">${escapeHtml(ticket.name)}</div>
+            </div>
+
+            <div class="ticket-notch border-t border-dashed border-[var(--border)]"></div>
+
+            <div class="p-5 space-y-4">
+              ${status !== 'completed' ? `
+                <div class="grid grid-cols-2 gap-3 text-center">
+                  <div class="rounded-2xl bg-[var(--background)] border border-[var(--card-border)] p-3">
+                    <div class="text-xl font-bold tabular-nums">${status === 'serving' ? 'أنت الآن' : aheadCount}</div>
+                    <div class="text-xs text-[var(--muted-foreground)]">${status === 'serving' ? 'على الكرسي' : 'أمامك في الدور'}</div>
+                  </div>
+                  <div class="rounded-2xl bg-[var(--background)] border border-[var(--card-border)] p-3">
+                    <div class="text-xl font-bold tabular-nums">${status === 'serving' ? '0 د' : `~${waitMinutes} د`}</div>
+                    <div class="text-xs text-[var(--muted-foreground)]">الوقت المتبقي</div>
+                  </div>
+                </div>
+              ` : ''}
+
+              <!-- Progress bar -->
+              <div class="grid grid-cols-4 gap-1.5">
+                ${['محجوز', 'اقترب', 'الكرسي', 'تمت'].map((lbl, idx) => `
+                  <div class="text-center space-y-1">
+                    <div class="h-1.5 rounded-full ${idx + 1 <= step ? 'bg-[var(--primary)]' : 'bg-[var(--secondary)]'}"></div>
+                    <div class="text-xs ${idx + 1 <= step ? 'font-semibold' : 'text-[var(--muted-foreground)]'}">${lbl}</div>
+                  </div>
+                `).join('')}
+              </div>
+
+              <div class="rounded-2xl bg-[var(--background)] border border-[var(--card-border)] p-3.5 text-xs space-y-1.5">
+                <div class="flex justify-between gap-2">
+                  <span class="text-[var(--muted-foreground)]">الخدمات:</span>
+                  <span class="font-medium text-left">${escapeHtml((ticket.services || []).join(' + '))}</span>
+                </div>
+                <div class="flex justify-between">
+                  <span class="text-[var(--muted-foreground)]">السعر المتوقع:</span>
+                  <span class="font-bold tabular-nums">${ticket.price} د.ل</span>
+                </div>
+                <div class="flex justify-between">
+                  <span class="text-[var(--muted-foreground)]">هاتف الحلاق:</span>
+                  <a href="tel:${escapeHtml(shop.phone)}" class="phone-ltr font-semibold" style="color: var(--link)">${escapeHtml(formatPhone(shop.phone))}</a>
+                </div>
+              </div>
+
+              ${status === 'waiting' ? `
+                <div class="grid grid-cols-2 gap-2.5">
+                  <button onclick="delayMyTicket()" class="touch-btn rounded-xl border border-[var(--border)] bg-[var(--background)] text-xs font-semibold py-2.5 hover:bg-[var(--secondary)] transition">أخّرني دورًا واحدًا</button>
+                  <button onclick="cancelMyTicket()" class="touch-btn rounded-xl border border-[var(--error)]/40 text-[var(--error)] bg-[var(--background)] text-xs font-semibold py-2.5 hover:opacity-85 transition">إلغاء الدور</button>
+                </div>
+              ` : status === 'completed' ? `
+                <button onclick="cancelMyTicket()" class="touch-btn w-full rounded-xl bg-[var(--primary)] text-[var(--primary-foreground)] text-sm font-semibold py-3">حجز دور جديد</button>
+              ` : `
+                <button onclick="cancelMyTicket()" class="touch-btn w-full rounded-xl border border-[var(--error)]/40 text-[var(--error)] text-xs font-semibold py-2.5">إلغاء التذكرة</button>
+              `}
+            </div>
+          </section>
+
+          <div class="rounded-2xl border border-[var(--card-border)] bg-[var(--card)] p-3.5 text-xs text-[var(--muted-foreground)] leading-relaxed flex items-start justify-between gap-3">
+            <span>جرّب التبديل إلى تبويب <strong class="text-[var(--foreground)]">الحلاق</strong> أعلى الشاشة وإنهاء الدور الحالي لترى كيف تتحدث هذه التذكرة تلقائيًا!</span>
+            <button onclick="setRole('barber')" class="shrink-0 px-2.5 py-1.5 rounded-lg bg-[var(--secondary)] text-[var(--secondary-foreground)] font-semibold">افتح الحلاق</button>
+          </div>
+        </div>
+      `;
+    }
+
+    // ---------- BARBER VIEWS ----------
+
+    function renderBarberQueue() {
+      const shop = getShop(state.barberShopId);
+      const serving = getServing(shop);
+      const waiting = getWaiting(shop);
+      const todayRevenue = shop.completed.reduce((sum, c) => sum + Number(c.price), 0);
+
+      return `
+        <div class="space-y-4 animate-in">
+          <!-- Shop title + quick status -->
+          <div class="flex items-center justify-between gap-2">
+            <div class="min-w-0">
+              <h1 class="text-lg font-bold truncate">${escapeHtml(shop.name)}</h1>
+              <div class="text-xs text-[var(--muted-foreground)]">هاتف المحل: <span class="phone-ltr">${escapeHtml(formatPhone(shop.phone))}</span></div>
+            </div>
+            <button onclick="togglePauseShop()" class="shrink-0 px-3 py-2 rounded-xl border text-xs font-semibold transition" style="border-color: ${shop.paused ? 'var(--warning)' : 'var(--success)'}; color: ${shop.paused ? 'var(--warning)' : 'var(--success)'}; background: var(--card)">
+              ${shop.paused ? 'الحجز متوقف (افتح)' : 'الحجز مفتوح'}
+            </button>
+          </div>
+
+          <!-- KPI Strip -->
+          <div class="grid grid-cols-3 gap-2.5 text-center">
+            <div class="rounded-2xl border border-[var(--card-border)] bg-[var(--card)] p-3">
+              <div class="text-xl font-bold tabular-nums">${waiting.length}</div>
+              <div class="text-xs text-[var(--muted-foreground)]">في الانتظار</div>
+            </div>
+            <div class="rounded-2xl border border-[var(--card-border)] bg-[var(--card)] p-3">
+              <div class="text-xl font-bold tabular-nums">${shop.completed.length}</div>
+              <div class="text-xs text-[var(--muted-foreground)]">تمت خدمتهم</div>
+            </div>
+            <div class="rounded-2xl border border-[var(--card-border)] bg-[var(--card)] p-3">
+              <div class="text-xl font-bold tabular-nums">${todayRevenue} <span class="text-xs font-medium">د.ل</span></div>
+              <div class="text-xs text-[var(--muted-foreground)]">دخل اليوم</div>
+            </div>
+          </div>
+
+          <!-- Action buttons -->
+          <div class="grid grid-cols-3 gap-2">
+            <button onclick="openWalkInModal()" class="col-span-2 touch-btn rounded-2xl bg-[var(--primary)] text-[var(--primary-foreground)] text-sm font-bold py-3 flex items-center justify-center gap-1.5 hover:opacity-95 transition">
+              <span>+ إضافة زبون حضر مباشرة</span>
+            </button>
+            <button onclick="openQrModal('${shop.id}')" class="touch-btn rounded-2xl border border-[var(--border)] bg-[var(--card)] text-xs font-semibold py-3 flex items-center justify-center gap-1.5 hover:bg-[var(--secondary)] transition">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="6" height="6" rx="1"/><rect x="15" y="3" width="6" height="6" rx="1"/><rect x="3" y="15" width="6" height="6" rx="1"/><path d="M15 15h2v2h-2zM19 15h2v2h-2zM15 19h2v2h-2z"/></svg>
+              <span>رمز QR</span>
+            </button>
+          </div>
+
+          <!-- Now Serving Card -->
+          <section class="rounded-3xl border border-[var(--border)] bg-[var(--card)] p-4 space-y-3">
+            <div class="flex items-center justify-between">
+              <div class="flex items-center gap-2 text-xs font-semibold" style="color: var(--success)">
+                <span class="w-2 h-2 rounded-full ${serving ? 'pulse-live' : ''}" style="background: currentColor"></span>
+                <span>على الكرسي الآن</span>
+              </div>
+              ${serving ? `<span class="text-xs text-[var(--muted-foreground)] tabular-nums">منذ ${elapsedMinutesLabel(serving.startedAt)}</span>` : ''}
+            </div>
+
+            ${serving ? `
+              <div class="flex items-center justify-between gap-3">
+                <div class="flex items-center gap-3 min-w-0">
+                  <div class="w-12 h-12 rounded-2xl bg-[var(--background)] border border-[var(--card-border)] flex items-center justify-center text-lg font-extrabold tabular-nums shrink-0">#${serving.number}</div>
+                  <div class="min-w-0">
+                    <div class="text-base font-bold truncate">${escapeHtml(serving.name)}</div>
+                    <div class="text-xs text-[var(--muted-foreground)] truncate">${escapeHtml(serving.services.join(' + '))} · ${serving.price} د.ل</div>
+                    <div class="flex items-center gap-2 mt-1">
+                      <span class="text-xs px-2 py-0.5 rounded-md bg-[var(--secondary)] text-[var(--secondary-foreground)]">${serving.source === 'app' ? 'حجز عبر التطبيق' : 'حضور مباشر'}</span>
+                      ${serving.phone ? `<a href="tel:${escapeHtml(serving.phone)}" class="phone-ltr text-xs font-medium" style="color: var(--link)">${escapeHtml(formatPhone(serving.phone))}</a>` : ''}
+                    </div>
+                  </div>
+                </div>
+              </div>
+              <div class="grid grid-cols-3 gap-2 pt-1">
+                <button onclick="finishServing()" class="col-span-2 touch-btn rounded-xl bg-[var(--success)] text-white text-sm font-bold py-2.5 hover:opacity-95 transition">إنهاء الخدمة والتالي ✓</button>
+                <button onclick="markNoShow()" class="touch-btn rounded-xl border border-[var(--error)]/40 text-[var(--error)] bg-[var(--background)] text-xs font-semibold py-2.5 hover:opacity-85 transition">لم يحضر</button>
+              </div>
+            ` : `
+              <div class="text-center py-4 space-y-2">
+                <div class="text-sm text-[var(--muted-foreground)]">الكرسي فارغ حاليًا</div>
+                ${waiting.length ? `<button onclick="callToChair('${waiting[0].id}')" class="touch-btn px-5 rounded-xl bg-[var(--primary)] text-[var(--primary-foreground)] text-xs font-bold">استدعاء #${waiting[0].number} (${escapeHtml(waiting[0].name)})</button>` : ''}
+              </div>
+            `}
+          </section>
+
+          <!-- Waiting List -->
+          <section class="space-y-2.5">
+            <div class="flex items-center justify-between px-1">
+              <h2 class="text-sm font-bold">قائمة الانتظار (${waiting.length})</h2>
+              <span class="text-xs text-[var(--muted-foreground)]">الترتيب الفعلي</span>
+            </div>
+
+            ${waiting.length ? `
+              <div class="space-y-2.5">
+                ${waiting.map((item, idx) => `
+                  <div class="rounded-2xl border border-[var(--card-border)] bg-[var(--card)] p-3.5 space-y-2.5">
+                    <div class="flex items-start justify-between gap-2">
+                      <div class="flex items-center gap-3 min-w-0">
+                        <div class="w-10 h-10 rounded-xl bg-[var(--background)] border border-[var(--card-border)] flex items-center justify-center font-bold tabular-nums text-sm shrink-0">#${item.number}</div>
+                        <div class="min-w-0">
+                          <div class="flex items-center gap-1.5">
+                            <span class="text-sm font-bold truncate">${escapeHtml(item.name)}</span>
+                            <span class="text-xs px-1.5 py-0.5 rounded-md bg-[var(--secondary)] text-[var(--secondary-foreground)] shrink-0">${item.source === 'app' ? 'تطبيق' : 'مباشر'}</span>
+                          </div>
+                          <div class="text-xs text-[var(--muted-foreground)] truncate">${escapeHtml(item.services.join(' + '))} · ${item.duration} د · ${item.price} د.ل</div>
+                        </div>
+                      </div>
+                      ${item.phone ? `<a href="tel:${escapeHtml(item.phone)}" class="text-xs px-2.5 py-1.5 rounded-lg bg-[var(--background)] border border-[var(--card-border)] shrink-0" style="color: var(--link)">اتصال</a>` : ''}
+                    </div>
+                    <div class="flex items-center justify-between gap-1.5 pt-1 border-t border-[var(--card-border)]">
+                      <div class="flex items-center gap-1.5">
+                        <button onclick="callToChair('${item.id}')" class="px-2.5 py-1.5 rounded-lg bg-[var(--secondary)] text-[var(--secondary-foreground)] text-xs font-semibold">استدعاء</button>
+                        <button onclick="moveQueueItem('${shop.id}', '${item.id}', -1)" ${idx === 0 ? 'disabled' : ''} class="px-2.5 py-1.5 rounded-lg border border-[var(--card-border)] text-xs ${idx === 0 ? 'opacity-40' : ''}">↑</button>
+                        <button onclick="moveQueueItem('${shop.id}', '${item.id}', 1)" ${idx === waiting.length - 1 ? 'disabled' : ''} class="px-2.5 py-1.5 rounded-lg border border-[var(--card-border)] text-xs ${idx === waiting.length - 1 ? 'opacity-40' : ''}">↓</button>
+                      </div>
+                      <button onclick="removeQueueItem('${item.id}')" class="px-2.5 py-1.5 rounded-lg text-xs text-[var(--error)]">حذف</button>
+                    </div>
+                  </div>
+                `).join('')}
+              </div>
+            ` : `
+              <div class="rounded-2xl border border-dashed border-[var(--border)] p-5 text-center text-xs text-[var(--muted-foreground)]">لا يوجد زبائن في الانتظار حاليًا.</div>
+            `}
+          </section>
+
+          <!-- Completed History Collapsible -->
+          <section class="rounded-2xl border border-[var(--card-border)] bg-[var(--card)] overflow-hidden">
+            <button onclick="state.showCompleted = !state.showCompleted; saveState(); render();" class="w-full px-4 py-3 flex items-center justify-between text-xs font-semibold">
+              <span>الزبائن الذين تمت خدمتهم اليوم (${shop.completed.length})</span>
+              <span>${state.showCompleted ? 'إخفاء ▲' : 'عرض ▼'}</span>
+            </button>
+            ${state.showCompleted ? `
+              <div class="border-t border-[var(--card-border)] divide-y divide-[var(--card-border)]">
+                ${shop.completed.length ? shop.completed.map(c => `
+                  <div class="px-4 py-2.5 flex items-center justify-between text-xs">
+                    <div>
+                      <span class="font-semibold">${escapeHtml(c.name)}</span>
+                      <span class="text-[var(--muted-foreground)]"> · ${escapeHtml((c.services || []).join(' + '))}</span>
+                    </div>
+                    <span class="font-bold tabular-nums">${c.price} د.ل</span>
+                  </div>
+                `).join('') : `<div class="px-4 py-3 text-xs text-[var(--muted-foreground)] text-center">لا يوجد سجل بعد.</div>`}
+              </div>
+            ` : ''}
+          </section>
+        </div>
+      `;
+    }
+
+    function renderBarberServices() {
+      const shop = getShop(state.barberShopId);
+      return `
+        <div class="space-y-4 animate-in">
+          <div class="flex items-center justify-between">
+            <div>
+              <h1 class="text-lg font-bold">الخدمات والأسعار</h1>
+              <p class="text-xs text-[var(--muted-foreground)]">أي تعديل يظهر فورًا للزبائن.</p>
+            </div>
+            <button onclick="openServiceModal()" class="touch-btn px-3.5 rounded-xl bg-[var(--primary)] text-[var(--primary-foreground)] text-xs font-bold">+ خدمة جديدة</button>
+          </div>
+
+          <div class="space-y-2.5">
+            ${shop.services.map(s => `
+              <div class="rounded-2xl border border-[var(--card-border)] bg-[var(--card)] p-4 flex items-center justify-between gap-3 ${s.active ? '' : 'opacity-60'}">
+                <div class="min-w-0">
+                  <div class="text-sm font-bold truncate">${escapeHtml(s.name)}</div>
+                  <div class="text-xs text-[var(--muted-foreground)] tabular-nums">${s.price} د.ل · ${s.duration} دقيقة</div>
+                </div>
+                <div class="flex items-center gap-1.5 shrink-0">
+                  <button onclick="toggleServiceActive('${s.id}')" class="px-2.5 py-1.5 rounded-lg border border-[var(--border)] text-xs font-medium">${s.active ? 'ظاهرة' : 'مخفية'}</button>
+                  <button onclick="openServiceModal('${s.id}')" class="px-2.5 py-1.5 rounded-lg bg-[var(--secondary)] text-[var(--secondary-foreground)] text-xs font-medium">تعديل</button>
+                  <button onclick="deleteService('${s.id}')" class="px-2 py-1.5 rounded-lg text-xs text-[var(--error)]">حذف</button>
+                </div>
+              </div>
+            `).join('')}
+          </div>
+        </div>
+      `;
+    }
+
+    function renderBarberShopSettings() {
+      const shop = getShop(state.barberShopId);
+      return `
+        <div class="space-y-4 animate-in">
+          <div class="flex items-center justify-between">
+            <h1 class="text-lg font-bold">إعدادات المحل</h1>
+            <button onclick="openQrModal('${shop.id}')" class="px-3 py-2 rounded-xl border border-[var(--border)] bg-[var(--card)] text-xs font-semibold">بطاقة QR</button>
+          </div>
+
+          <!-- Demo shop switcher -->
+          <div class="rounded-2xl border border-[var(--card-border)] bg-[var(--card)] p-3.5 space-y-2">
+            <div class="text-xs text-[var(--muted-foreground)]">اختر المحل الذي تديره (للتجربة):</div>
+            <div class="grid grid-cols-2 gap-2">
+              ${state.shops.map(s => `
+                <button onclick="switchBarberShop('${s.id}')" class="px-3 py-2 rounded-xl border text-xs font-semibold transition ${s.id === shop.id ? 'bg-[var(--primary)] text-[var(--primary-foreground)] border-[var(--primary)]' : 'bg-[var(--background)] border-[var(--border)]'}">${escapeHtml(s.name)}</button>
+              `).join('')}
+            </div>
+          </div>
+
+          <form onsubmit="saveShopSettings(event)" class="rounded-3xl border border-[var(--card-border)] bg-[var(--card)] p-4 space-y-3">
+            <div>
+              <label class="block text-xs text-[var(--muted-foreground)] mb-1">اسم المحل / الصالون</label>
+              <input id="set-shop-name" type="text" value="${escapeHtml(shop.name)}" class="touch-btn w-full rounded-xl border border-[var(--border)] bg-[var(--background)] px-3.5 py-2.5 text-sm outline-none" />
+            </div>
+            <div>
+              <label class="block text-xs text-[var(--muted-foreground)] mb-1">اسم الحلاق</label>
+              <input id="set-barber-name" type="text" value="${escapeHtml(shop.barberName)}" class="touch-btn w-full rounded-xl border border-[var(--border)] bg-[var(--background)] px-3.5 py-2.5 text-sm outline-none" />
+            </div>
+            <div>
+              <label class="block text-xs text-[var(--muted-foreground)] mb-1">رقم هاتف المحل (يبحث به الزبائن)</label>
+              <input id="set-phone" type="tel" value="${escapeHtml(shop.phone)}" class="phone-ltr text-right touch-btn w-full rounded-xl border border-[var(--border)] bg-[var(--background)] px-3.5 py-2.5 text-sm outline-none" />
+            </div>
+            <div>
+              <label class="block text-xs text-[var(--muted-foreground)] mb-1">المنطقة / العنوان</label>
+              <input id="set-area" type="text" value="${escapeHtml(shop.area)}" class="touch-btn w-full rounded-xl border border-[var(--border)] bg-[var(--background)] px-3.5 py-2.5 text-sm outline-none" />
+            </div>
+            <div class="grid grid-cols-3 gap-2">
+              <div>
+                <label class="block text-xs text-[var(--muted-foreground)] mb-1">يفتح</label>
+                <input id="set-from" type="time" value="${escapeHtml(shop.hoursFrom)}" class="phone-ltr w-full rounded-xl border border-[var(--border)] bg-[var(--background)] px-2 py-2 text-xs outline-none" />
+              </div>
+              <div>
+                <label class="block text-xs text-[var(--muted-foreground)] mb-1">يغلق</label>
+                <input id="set-to" type="time" value="${escapeHtml(shop.hoursTo)}" class="phone-ltr w-full rounded-xl border border-[var(--border)] bg-[var(--background)] px-2 py-2 text-xs outline-none" />
+              </div>
+              <div>
+                <label class="block text-xs text-[var(--muted-foreground)] mb-1">مهلة التأخير (د)</label>
+                <input id="set-grace" type="number" min="5" value="${shop.graceMinutes}" class="w-full rounded-xl border border-[var(--border)] bg-[var(--background)] px-2.5 py-2 text-xs tabular-nums outline-none" />
+              </div>
+            </div>
+            <button type="submit" class="touch-btn w-full rounded-xl bg-[var(--primary)] text-[var(--primary-foreground)] text-sm font-bold py-3">حفظ التغييرات</button>
+          </form>
+
+          <button onclick="openModal('install-modal')" class="touch-btn w-full rounded-2xl border border-[var(--card-border)] bg-[var(--card)] text-xs font-semibold py-3">طريقة تثبيت التطبيق على الهاتف (PWA)</button>
+          <button onclick="resetDemo()" class="touch-btn w-full rounded-2xl border border-[var(--error)]/35 text-[var(--error)] bg-[var(--card)] text-xs font-medium py-2.5">إعادة ضبط البيانات التجريبية</button>
+        </div>
+      `;
+    }
+
+    function renderBottomNav() {
+      const nav = document.getElementById('bottom-nav');
+      if (state.role === 'customer') {
+        const hasTicket = Boolean(getMyTicketInfo());
+        const items = [
+          { id: 'home', label: 'بحث', icon: '<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>' },
+          { id: 'shop', label: 'الطابور', icon: '<path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/>' },
+          { id: 'ticket', label: 'تذكرتي', badge: hasTicket, icon: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M9 12h6"/>' }
+        ];
+        nav.innerHTML = `<div class="grid grid-cols-3 gap-1">${items.map(it => {
+          const active = state.customerTab === it.id;
+          return `<button onclick="setCustomerTab('${it.id}')" class="relative flex flex-col items-center justify-center py-1.5 rounded-xl text-xs transition ${active ? 'font-bold text-[var(--foreground)]' : 'text-[var(--muted-foreground)]'}">
+            ${it.badge ? '<span class="absolute top-1 left-1/3 w-2 h-2 rounded-full" style="background: var(--gold)"></span>' : ''}
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${active ? '2.2' : '1.7'}" stroke-linecap="round" stroke-linejoin="round" class="mb-0.5">${it.icon}</svg>
+            <span>${it.label}</span>
+          </button>`;
+        }).join('')}</div>`;
+      } else {
+        const shop = getShop(state.barberShopId);
+        const items = [
+          { id: 'queue', label: `الطابور (${getWaiting(shop).length})`, icon: '<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/>' },
+          { id: 'services', label: 'الخدمات', icon: '<circle cx="6" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M20 4 8.12 15.88M14.47 14.48 20 20M8.12 8.12 12 12"/>' },
+          { id: 'shop', label: 'المحل', icon: '<path d="M3 9l2-5h14l2 5"/><path d="M4 9v10a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1V9"/>' }
+        ];
+        nav.innerHTML = `<div class="grid grid-cols-3 gap-1">${items.map(it => {
+          const active = state.barberTab === it.id;
+          return `<button onclick="setBarberTab('${it.id}')" class="flex flex-col items-center justify-center py-1.5 rounded-xl text-xs transition ${active ? 'font-bold text-[var(--foreground)]' : 'text-[var(--muted-foreground)]'}">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${active ? '2.2' : '1.7'}" stroke-linecap="round" stroke-linejoin="round" class="mb-0.5">${it.icon}</svg>
+            <span>${it.label}</span>
+          </button>`;
+        }).join('')}</div>`;
+      }
+    }
+
+    function render() {
+      const custBtn = document.getElementById('role-customer-btn');
+      const barbBtn = document.getElementById('role-barber-btn');
+      if (state.role === 'customer') {
+        custBtn.className = 'px-2.5 py-1.5 rounded-lg font-bold bg-[var(--primary)] text-[var(--primary-foreground)] transition';
+        barbBtn.className = 'px-2.5 py-1.5 rounded-lg font-medium text-[var(--muted-foreground)] transition';
+      } else {
+        barbBtn.className = 'px-2.5 py-1.5 rounded-lg font-bold bg-[var(--primary)] text-[var(--primary-foreground)] transition';
+        custBtn.className = 'px-2.5 py-1.5 rounded-lg font-medium text-[var(--muted-foreground)] transition';
+      }
+
+      const content = document.getElementById('app-content');
+      if (state.role === 'customer') {
+        if (state.customerTab === 'shop') content.innerHTML = renderCustomerShop();
+        else if (state.customerTab === 'ticket') content.innerHTML = renderCustomerTicket();
+        else content.innerHTML = renderCustomerHome();
+      } else {
+        if (state.barberTab === 'services') content.innerHTML = renderBarberServices();
+        else if (state.barberTab === 'shop') content.innerHTML = renderBarberShopSettings();
+        else content.innerHTML = renderBarberQueue();
+      }
+      renderBottomNav();
+    }
+
+    // Update elapsed timer smoothly every 30s
+    setInterval(() => {
+      if (state.role === 'barber' && state.barberTab === 'queue') render();
+      else if (state.role === 'customer' && (state.customerTab === 'shop' || state.customerTab === 'ticket')) render();
+    }, 30000);
+
+    // Close modals when clicking backdrop
+    document.querySelectorAll('[id$="-modal"]').forEach(modal => {
+      modal.addEventListener('click', (e) => {
+        if (e.target === modal) closeModal(modal.id);
+      });
+    });
+
+    render();
+  </script>
+</body>
+</html>
